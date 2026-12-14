@@ -21,6 +21,7 @@ mlflow.set_tracking_uri(uri="http://127.0.0.1:5000")
 EXPERIMENT_NAME = "Telco_Customer_Churn_Optuna"
 mlflow.set_experiment(EXPERIMENT_NAME)
 
+MODEL_NAME = "telco-churn-best-model"
 SEED = 42
 
 
@@ -123,8 +124,12 @@ if __name__ == "__main__":
         mlflow.log_params(params)
         mlflow.log_metrics(metriques)
         log_figures(y_test, y_pred, y_proba)
-        mlflow.sklearn.log_model(model, name="model", input_example=X_test.head(3))
+        model_info = mlflow.sklearn.log_model(model, name="model", input_example=X_test.head(3))
+
+        # enregistrement dans le registry
+        mv = mlflow.register_model(model_uri=model_info.model_uri, name=MODEL_NAME)
 
     print("\nrésultats sur le test :")
     for k, v in metriques.items():
         print(f"  {k} = {v:.4f}")
+    print(f"\nmodèle enregistré : {MODEL_NAME} version {mv.version}")
