@@ -97,8 +97,15 @@ if __name__ == "__main__":
     # une etude optuna = un parent run mlflow
     with mlflow.start_run(run_name="study_RandomForest"):
         study = optuna.create_study(
-            study_name="study_RandomForest", direction="maximize"
+            study_name="study_RandomForest",
+            direction="maximize",
+            sampler=optuna.samplers.TPESampler(seed=42),
         )
         study.optimize(objective, n_trials=30)
 
+        # recap du meilleur essai directement sur le parent
+        mlflow.log_params({f"best_{k}": v for k, v in study.best_params.items()})
+        mlflow.log_metric("best_f1", study.best_value)
+
         print(f"meilleur f1 (validation) : {study.best_value:.4f}")
+        print(f"meilleurs parametres : {study.best_params}")
