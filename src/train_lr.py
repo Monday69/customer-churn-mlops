@@ -1,8 +1,17 @@
+import os
+import tempfile
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import mlflow
 import mlflow.sklearn
 import optuna
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score, roc_auc_score,
+    RocCurveDisplay, ConfusionMatrixDisplay,
+)
 
 from preprocessing import load_and_preprocess_data
 
@@ -13,6 +22,25 @@ mlflow.set_experiment("Telco_Customer_Churn_Optuna")
 SEED = 42
 
 X_train, X_val, X_test, y_train, y_val, y_test = load_and_preprocess_data()
+
+
+def log_figures(y_true, y_pred, y_proba):
+    # courbe ROC + matrice de confusion, sauvegardées en png puis envoyées dans mlflow
+    with tempfile.TemporaryDirectory() as tmp:
+        RocCurveDisplay.from_predictions(y_true, y_proba)
+        plt.title("Courbe ROC (validation)")
+        roc_path = os.path.join(tmp, "roc_curve.png")
+        plt.savefig(roc_path)
+        plt.close()
+
+        ConfusionMatrixDisplay.from_predictions(y_true, y_pred, display_labels=["No", "Yes"])
+        plt.title("Matrice de confusion (validation)")
+        cm_path = os.path.join(tmp, "confusion_matrix.png")
+        plt.savefig(cm_path)
+        plt.close()
+
+        mlflow.log_artifact(roc_path, artifact_path="plots")
+        mlflow.log_artifact(cm_path, artifact_path="plots")
 
 
 def objective(trial):
@@ -45,6 +73,7 @@ def objective(trial):
         mlflow.log_metrics(metriques)
         mlflow.set_tag("model_type", "LogisticRegression")
         mlflow.sklearn.log_model(model, name="model", input_example=X_val.head(3))
+        log_figures(y_val, y_pred, y_proba)
 
     return metriques["f1"]
 
