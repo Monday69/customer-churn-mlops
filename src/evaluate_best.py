@@ -32,14 +32,16 @@ def get_best_trials(client):
     for model_type in ["RandomForest", "LogisticRegression"]:
         runs = client.search_runs(
             [exp.experiment_id],
-            filter_string=f"tags.mlflow.runName LIKE 'trial_%' and tags.model_type = '{model_type}'",
+            filter_string=(
+                f"tags.mlflow.runName LIKE 'trial_%' and tags.model_type = '{model_type}' "
+                "and attributes.status = 'FINISHED'"
+            ),
             order_by=["metrics.f1 DESC"],
             max_results=1,
         )
-        if runs:
-            best[model_type] = runs[0]
-        else:
-            print(f"pas de trial trouvé pour {model_type}, il faut lancer son script avant")
+        if not runs:
+            raise RuntimeError(f"pas de trial terminé pour {model_type}, il faut lancer son script avant")
+        best[model_type] = runs[0]
     return best
 
 
@@ -123,6 +125,8 @@ if __name__ == "__main__":
         mlflow.set_tag("source_trial", best_run.info.run_id)
         mlflow.log_params(params)
         mlflow.log_metrics(metriques)
+        # tableau de comparaison des deux études, pour le rapport
+        mlflow.log_text(comparaison.round(4).to_csv(), "comparaison.csv")
         log_figures(y_test, y_pred, y_proba)
         # mlflow sérialise avec skops, il faut déclarer le type des arbres pour le random forest
         trusted = ["sklearn.tree._tree.Tree"] if model_type == "RandomForest" else None
