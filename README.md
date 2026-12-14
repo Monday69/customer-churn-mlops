@@ -33,3 +33,24 @@ python src/evaluate_best.py
 train_rf.py : etude optuna random forest, 30 trials, parent run study_RandomForest, un child run par trial (params, 5 metriques, roc_curve.png, confusion_matrix.png, modele).
 train_lr.py : etude optuna logistic regression, 30 trials, parent run study_LogisticRegression, meme log.
 evaluate_best.py : compare les deux etudes, reentraine la meilleure config sur train + validation, evalue sur le test, enregistre le modele dans le model registry.
+
+## resultats dans l'interface
+
+http://127.0.0.1:5000
+
+experiment Telco_Customer_Churn_Optuna : tous les runs
+parent study_RandomForest / study_LogisticRegression : best_f1 et meilleurs params
+child trial_N : params, metriques (accuracy, precision, recall, f1, roc_auc), artefacts, modele
+onglet models : versions enregistrees par evaluate_best.py
+
+## reproductibilite
+
+seeds fixees a 42 : split train / validation / test, random_state des modeles, sampler tpe d'optuna.
+meme csv et meme fonction load_and_preprocess_data pour les deux membres du binome, donc split identique.
+
+## scores
+
+random forest, meilleur f1 validation : 0.6516
+params du meilleur trial : n_estimators 201, max_depth 18, min_samples_split 14, min_samples_leaf 7, max_features sqrt, class_weight balanced
+logistic regression : a completer
+test final : a completer
