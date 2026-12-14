@@ -1,7 +1,15 @@
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import mlflow
+import mlflow.sklearn
 import optuna
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    RocCurveDisplay,
     accuracy_score,
     f1_score,
     precision_score,
@@ -17,6 +25,8 @@ mlflow.set_experiment("Telco_Customer_Churn_Optuna")
 
 # Donnees et split communs aux deux membres du binome
 X_train, X_val, X_test, y_train, y_val, y_test = load_and_preprocess_data()
+
+TMP_DIR = "tmp_plots"
 
 
 def objective(trial):
@@ -49,6 +59,36 @@ def objective(trial):
 
         mlflow.log_params(params)
         mlflow.log_metrics(metrics)
+        mlflow.set_tag("model_type", "RandomForest")
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+        # courbe roc et matrice de confusion envoyees comme artefacts
+        os.makedirs(TMP_DIR, exist_ok=True)
+        roc_path = os.path.join(TMP_DIR, "roc_curve.png")
+        cm_path = os.path.join(TMP_DIR, "confusion_matrix.png")
+
+        fig, ax = plt.subplots()
+        RocCurveDisplay.from_predictions(y_val, y_proba, ax=ax)
+        ax.set_title(f"ROC - trial {trial.number}")
+        fig.savefig(roc_path)
+        plt.close(fig)
+        mlflow.log_artifact(roc_path)
+
+        fig, ax = plt.subplots()
+        ConfusionMatrixDisplay.from_predictions(y_val, y_pred, ax=ax)
+        ax.set_title(f"matrice de confusion - trial {trial.number}")
+        fig.savefig(cm_path)
+        plt.close(fig)
+        mlflow.log_artifact(cm_path)
+
+        # nettoyage des png temporaires
+        for path in (roc_path, cm_path):
+            if os.path.exists(path):
+                os.remove(path)
 
     return metrics["f1"]
 
