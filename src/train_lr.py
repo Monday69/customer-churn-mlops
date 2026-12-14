@@ -20,6 +20,8 @@ mlflow.set_tracking_uri(uri="http://127.0.0.1:5000")
 mlflow.set_experiment("Telco_Customer_Churn_Optuna")
 
 SEED = 42
+N_TRIALS = 30
+STUDY_NAME = "study_LogisticRegression"
 
 X_train, X_val, X_test, y_train, y_val, y_test = load_and_preprocess_data()
 
@@ -78,8 +80,41 @@ def objective(trial):
     return metriques["f1"]
 
 
+def log_f1_history(study):
+    # évolution du f1 au fil des trials, utile pour comparer les deux études
+    f1s = [t.value for t in study.trials]
+    best_so_far = [max(f1s[: i + 1]) for i in range(len(f1s))]
+    plt.figure(figsize=(8, 4))
+    plt.plot(f1s, "o-", alpha=0.6, label="f1 du trial")
+    plt.plot(best_so_far, "r-", label="meilleur f1")
+    plt.xlabel("trial")
+    plt.ylabel("f1 (validation)")
+    plt.title(STUDY_NAME)
+    plt.legend()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "f1_par_trial.png")
+        plt.savefig(path)
+        plt.close()
+        mlflow.log_artifact(path)
+
+
 if __name__ == "__main__":
-    study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=30)
-    print("meilleur f1 :", study.best_value)
-    print("meilleurs params :", study.best_params)
+    # un parent run pour l'étude, chaque trial est un child run dedans
+    with mlflow.start_run(run_name=STUDY_NAME) as run:
+        mlflow.set_tag("model_type", "LogisticRegression")
+
+        # seed fixée sur le sampler pour avoir les mêmes trials sur nos deux machines
+        study = optuna.create_study(
+            direction="maximize",
+            study_name=STUDY_NAME,
+            sampler=optuna.samplers.TPESampler(seed=SEED),
+        )
+        study.optimize(objective, n_trials=N_TRIALS)
+
+        mlflow.log_params({f"best_{k}": v for k, v in study.best_params.items()})
+        mlflow.log_metric("best_f1", study.best_value)
+        mlflow.log_metric("best_trial", study.best_trial.number)
+        log_f1_history(study)
+
+        print(f"meilleur trial : {study.best_trial.number}, f1 = {study.best_value:.4f}")
+        print("meilleurs params :", study.best_params)
