@@ -124,7 +124,11 @@ if __name__ == "__main__":
         mlflow.log_params(params)
         mlflow.log_metrics(metriques)
         log_figures(y_test, y_pred, y_proba)
-        model_info = mlflow.sklearn.log_model(model, name="model", input_example=X_test.head(3))
+        # mlflow sérialise avec skops, il faut déclarer le type des arbres pour le random forest
+        trusted = ["sklearn.tree._tree.Tree"] if model_type == "RandomForest" else None
+        model_info = mlflow.sklearn.log_model(
+            model, name="model", input_example=X_test.head(3), skops_trusted_types=trusted
+        )
 
         # enregistrement dans le registry
         mv = mlflow.register_model(model_uri=model_info.model_uri, name=MODEL_NAME)
